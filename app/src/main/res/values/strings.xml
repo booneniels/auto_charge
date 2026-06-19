@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App identity -->
+    <string name="app_name">Auto Charge</string>
+
+    <!-- Common -->
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_retry_now">Retry now</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_open_charger_settings">Charger settings</string>
+    <string name="action_history">History</string>
+    <string name="action_test_connection">Test connection</string>
+    <string name="action_start">start</string>
+    <string name="action_stop">stop</string>
+
+    <!-- Main screen -->
+    <string name="main_title">Auto Charge</string>
+    <string name="main_overflow_desc">More options</string>
+    <string name="main_card_not_configured_title">Charging point not configured</string>
+    <string name="main_card_not_configured_body">Add the Start-charging URL and Stop-charging URL before monitoring can start.</string>
+    <string name="main_switch_label">Auto charging</string>
+    <string name="main_switch_desc_on">Auto charging is on. The app will start and stop your charging point as the battery crosses the thresholds.</string>
+    <string name="main_switch_desc_off">Auto charging is off.</string>
+    <string name="main_switch_desc_disabled">Auto charging cannot be turned on until the charger is configured.</string>
+
+    <string name="main_thresholds_title">Thresholds</string>
+    <string name="main_low_label">Low threshold (%)</string>
+    <string name="main_high_label">High threshold (%)</string>
+
+    <string name="main_status_title">Status</string>
+    <string name="main_status_battery_known">Battery: %1$d%%</string>
+    <string name="main_status_battery_unknown">Battery: —</string>
+    <string name="main_status_last_action_none">Last action: none</string>
+    <string name="main_status_last_action_success">Last action: %1$s at %2$s — success</string>
+    <string name="main_status_last_action_failure">Last action: %1$s at %2$s — failed (%3$s)</string>
+    <string name="main_thresholds_saved">Thresholds saved</string>
+
+    <string name="main_reliability_battery_optimization_active">Reliability may be reduced: this app is not exempt from battery optimization. Tap to fix.</string>
+    <string name="main_reliability_post_notifications_denied">Notification permission denied. Tap to grant.</string>
+
+    <!-- Validation -->
+    <string name="validation_low_out_of_range">Low must be between 1 and 99.</string>
+    <string name="validation_high_out_of_range">High must be between 1 and 99.</string>
+    <string name="validation_low_not_below_high">Low must be less than high.</string>
+    <string name="validation_url_empty">Charging point URL is required.</string>
+    <string name="validation_url_unsupported_scheme">URL must start with http:// or https://</string>
+    <string name="validation_url_malformed">URL is not well-formed.</string>
+    <string name="validation_api_key_empty">API key is required.</string>
+    <string name="validation_fix_errors_above">Please fix the errors above.</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Charger settings</string>
+    <string name="settings_url_label">Charging point URL</string>
+    <string name="settings_start_url_label">Start-charging URL</string>
+    <string name="settings_stop_url_label">Stop-charging URL</string>
+    <string name="settings_url_helper">Must start with http:// or https://</string>
+    <string name="settings_api_key_label">API key (optional)</string>
+    <string name="settings_api_key_show">Show API key</string>
+    <string name="settings_api_key_hide">Hide API key</string>
+    <string name="settings_saved_snackbar">Charging point updated</string>
+    <string name="settings_cleared_snackbar">Charging point cleared</string>
+    <string name="settings_test_confirm_title">Send a real start command?</string>
+    <string name="settings_test_confirm_body">This will send a real request to your Start-charging URL.</string>
+    <string name="settings_test_success">Success</string>
+    <string name="settings_test_failure_prefix">Failed: %1$s</string>
+    <string name="settings_clear_confirm_title">Clear charger configuration?</string>
+    <string name="settings_clear_confirm_body">This will clear both URLs and the API key, and turn off monitoring.</string>
+
+    <!-- Notification channels -->
+    <string name="notif_channel_monitoring_name">Monitoring</string>
+    <string name="notif_channel_monitoring_desc">Persistent notification shown while Auto Charge is monitoring the battery.</string>
+    <string name="notif_channel_failures_name">Charging point errors</string>
+    <string name="notif_channel_failures_desc">Alerts when a start or stop command to your charging point fails.</string>
+
+    <!-- Notification content -->
+    <string name="notif_monitoring_title">Auto Charge is monitoring</string>
+    <string name="notif_monitoring_text">Watching the battery for threshold crossings.</string>
+    <string name="notif_monitoring_text_with_pct">Watching the battery (%1$d%%) for threshold crossings.</string>
+    <string name="notif_failure_title">Could not %1$s charging</string>
+    <string name="notif_failure_network">Could not reach the charging point. Check your connection.</string>
+    <string name="notif_failure_timeout">The charging point did not respond in time.</string>
+    <string name="notif_failure_unauthorized">The charging point rejected the API key. Update it in Settings.</string>
+    <string name="notif_failure_client">The charging point rejected the request (HTTP %1$d).</string>
+    <string name="notif_failure_server">The charging point reported an error (HTTP %1$d).</string>
+    <string name="notif_failure_unknown">Something went wrong contacting the charging point.</string>
+</resources>

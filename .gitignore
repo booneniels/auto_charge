@@ -1,0 +1,43 @@
+# Gradle
+.gradle/
+build/
+out/
+**/build/
+captures/
+.cxx/
+
+# IntelliJ / Android Studio
+.idea/
+*.iml
+*.ipr
+*.iws
+local.properties
+
+# Generated
+**/generated/
+**/schemas/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Logs / coverage
+*.log
+*.hprof
+**/jacoco/
+**/kover/
+
+# Secrets & local config (defense in depth — these should never be checked in)
+*.keystore
+*.jks
+*.p12
+*.pem
+*.env
+*.env.*
+secrets.properties
+keystore.properties
+
+# Node tooling (mock-charger fixture, etc.)
+node_modules/

@@ -1,0 +1,3 @@
+# Default reviewers required by the project constitution
+# Every PR MUST receive at least one approving review from a maintainer who is not the author.
+*       @maintainers

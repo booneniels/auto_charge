@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Simple battery glyph -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,32 h22 a4,4 0 0 1 4,4 v3 h4 v8 h-4 v33 a4,4 0 0 1 -4,4 h-22 a4,4 0 0 1 -4,-4 v-44 a4,4 0 0 1 4,-4 z M42,40 v40 h18 v-40 z" />
+    <path
+        android:fillColor="#A5D6A7"
+        android:pathData="M42,55 h18 v25 h-18 z" />
+</vector>

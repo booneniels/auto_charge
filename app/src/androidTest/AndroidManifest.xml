@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The instrumented test app uses Hilt's stub Application via
+         HiltTestRunner, so we strip the @HiltAndroidApp class declared by the
+         main manifest. -->
+    <application
+        android:name="dagger.hilt.android.testing.HiltTestApplication"
+        tools:replace="android:name">
+
+        <activity
+            android:name=".HiltTestActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AutoCharge" />
+    </application>
+</manifest>
