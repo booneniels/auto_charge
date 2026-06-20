@@ -56,6 +56,11 @@ class ChargingPointClient @Inject constructor(
             ActionType.STOP -> cfg.stopUrl
         }
         if (rawUrl.isNullOrBlank()) {
+            Timber.tag(TAG).w(
+                "dispatch %s aborted: no %s URL configured",
+                action.name,
+                if (action == ActionType.START) "startUrl" else "stopUrl",
+            )
             return@withContext Outcome(
                 success = false,
                 failureCode = FailureCode.UNKNOWN,
@@ -65,6 +70,7 @@ class ChargingPointClient @Inject constructor(
 
         // API key is optional — if absent, the request goes out unauthenticated.
         val apiKey = secretRepository.apiKey()
+        val hasApiKey = !apiKey.isNullOrBlank()
 
         // The user-supplied URL is hit verbatim. Many simple chargers (Shelly
         // relays, etc.) encode their action in the path/query already
@@ -72,14 +78,25 @@ class ChargingPointClient @Inject constructor(
         // it would break them. [Suppress unused] keeps the signature stable.
         @Suppress("UNUSED_VARIABLE") val unusedTrigger = triggerPercent
         val url = rawUrl.toHttpUrlOrNull()
-            ?: return@withContext Outcome(false, failureCode = FailureCode.UNKNOWN, attempts = 0)
+            ?: run {
+                Timber.tag(TAG).w("dispatch %s aborted: malformed URL", action.name)
+                return@withContext Outcome(false, failureCode = FailureCode.UNKNOWN, attempts = 0)
+            }
+
+        Timber.tag(TAG).i(
+            "dispatch %s → %s (auth=%s, trigger=%d%%)",
+            action.name,
+            url,
+            if (hasApiKey) "bearer" else "none",
+            triggerPercent,
+        )
 
         var lastOutcome: Outcome = Outcome(false, failureCode = FailureCode.UNKNOWN, attempts = 0)
         for (attempt in 1..MAX_ATTEMPTS) {
             val request = Request.Builder()
                 .url(url)
                 .get()
-                .apply { if (!apiKey.isNullOrBlank()) header("Authorization", "Bearer $apiKey") }
+                .apply { if (hasApiKey) header("Authorization", "Bearer $apiKey") }
                 .header("Accept", "application/json")
                 .build()
 
@@ -97,12 +114,24 @@ class ChargingPointClient @Inject constructor(
                 Outcome(false, failureCode = FailureCode.NETWORK_UNREACHABLE, attempts = attempt)
             }
 
+            Timber.tag(TAG).d(
+                "attempt %d/%d %s success=%b httpStatus=%s failure=%s",
+                attempt,
+                MAX_ATTEMPTS,
+                action.name,
+                attemptOutcome.success,
+                attemptOutcome.httpStatus?.toString() ?: "-",
+                attemptOutcome.failureCode?.name ?: "-",
+            )
+
             lastOutcome = attemptOutcome
             if (attemptOutcome.success || !attemptOutcome.isRetryable()) {
                 return@withContext attemptOutcome
             }
             if (attempt < MAX_ATTEMPTS) {
-                sleeper.sleep(backoffMs(attempt))
+                val delayMs = backoffMs(attempt)
+                Timber.tag(TAG).i("backing off %d ms before retry %d", delayMs, attempt + 1)
+                sleeper.sleep(delayMs)
             }
         }
         lastOutcome

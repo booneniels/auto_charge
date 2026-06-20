@@ -20,8 +20,7 @@ import com.autocharge.app.notification.AppNotifications
 import com.autocharge.app.notification.NotificationChannels
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -34,11 +33,19 @@ import timber.log.Timber
  *    `specialUse` type (Android 14+).
  *  - `onStartCommand` → returns `START_STICKY` so the OS restarts us if
  *    killed.
- *  - Collects `BatteryEventSource.samples()` combined with the latest
- *    `ConfigRepository.config`. For every emitted pair, runs
- *    `ChargingDecisionEngine.decide` and — when an action is produced —
- *    **persists the new latch BEFORE dispatching the HTTP call** so a crash
- *    between the two steps does not duplicate the call (FR-009).
+ *  - Collects `BatteryEventSource.samples()` and, **per sample**, snapshots
+ *    the latest `ConfigRepository.config` via `first()`. Collecting the
+ *    config flow inside the same loop (e.g. via `combine` +
+ *    `collectLatest`) would create a feedback edge — the in-flight
+ *    `dispatch(...)` would be cancelled by the very `setLatch` /
+ *    `setLastObservedPercent` writes performed in the same iteration —
+ *    so we deliberately decouple the two. Config changes (thresholds,
+ *    URLs, enable toggle) are picked up on the next battery broadcast,
+ *    which fires on every percent step and on plug/unplug (FR-017).
+ *  - For every (sample, config) pair, runs `ChargingDecisionEngine.decide`
+ *    and — when an action is produced — **persists the new latch BEFORE
+ *    dispatching the HTTP call** so a crash between the two steps does
+ *    not duplicate the call (FR-009).
  */
 @AndroidEntryPoint
 class BatteryMonitorService : LifecycleService() {
@@ -52,6 +59,7 @@ class BatteryMonitorService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
+        Timber.tag(TAG).i("onCreate")
         channels.ensureCreated()
         startInForeground(lastPercent = null)
         startMonitoring()
@@ -59,29 +67,71 @@ class BatteryMonitorService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        Timber.tag(TAG).i("onStartCommand flags=%d startId=%d", flags, startId)
         return START_STICKY
     }
 
+    override fun onDestroy() {
+        Timber.tag(TAG).i("onDestroy")
+        super.onDestroy()
+    }
+
     private fun startMonitoring() {
+        Timber.tag(TAG).i("startMonitoring: subscribing to battery flow (config snapshotted per sample)")
         lifecycleScope.launch {
-            combine(batterySource.samples(), configRepository.config) { sample, config ->
-                sample to config
-            }.collectLatest { (sample, config) ->
-                if (!config.enabled) return@collectLatest
+            batterySource.samples().collect { sample ->
+                // Snapshot the config per sample. Reading via `first()` (rather
+                // than `combine` + `collectLatest`) prevents the loop's own
+                // DataStore writes from cancelling the in-flight dispatch — see
+                // the class kdoc.
+                val config = configRepository.config.first()
+
+                if (!config.enabled) {
+                    Timber.tag(TAG).d(
+                        "sample percent=%d ignored: monitoring disabled (config.enabled=false)",
+                        sample.percent,
+                    )
+                    return@collect
+                }
+
+                Timber.tag(TAG).d(
+                    "processing sample percent=%d low=%d high=%d latch=%s configured=%b",
+                    sample.percent,
+                    config.lowThreshold,
+                    config.highThreshold,
+                    config.latchState::class.simpleName,
+                    config.isFullyConfigured,
+                )
 
                 // Mirror the observed percent into the persistent config so the
-                // UI status card has it across process restarts.
-                configRepository.setLastObservedPercent(sample.percent)
+                // UI status card has it across process restarts. Skip the write
+                // when unchanged to avoid a redundant DataStore round-trip
+                // (and avoid waking any UI collectors of `config`).
+                if (config.lastObservedPercent != sample.percent) {
+                    configRepository.setLastObservedPercent(sample.percent)
+                }
 
                 val decision = ChargingDecisionEngine.decide(
                     sample = sample,
                     config = config,
                     lastState = config.latchState,
                 )
+                Timber.tag(TAG).i(
+                    "decision: percent=%d action=%s latch %s → %s",
+                    sample.percent,
+                    decisionLabel(decision.action),
+                    config.latchState::class.simpleName,
+                    decision.newLatch::class.simpleName,
+                )
 
                 // CRITICAL ORDERING: persist the latch BEFORE the HTTP call so
                 // a kill between the two steps cannot duplicate the call.
                 if (decision.newLatch != config.latchState) {
+                    Timber.tag(TAG).i(
+                        "latch transition persisted: %s → %s",
+                        config.latchState::class.simpleName,
+                        decision.newLatch::class.simpleName,
+                    )
                     configRepository.setLatch(decision.newLatch)
                 }
                 when (val action = decision.action) {
@@ -102,6 +152,14 @@ class BatteryMonitorService : LifecycleService() {
     private suspend fun dispatch(action: ActionType, triggerPercent: Int) {
         Timber.tag(TAG).i("dispatch %s trigger=%d", action.name, triggerPercent)
         val outcome = client.dispatch(action, triggerPercent)
+        Timber.tag(TAG).i(
+            "dispatch %s result success=%b httpStatus=%s failure=%s attempts=%d",
+            action.name,
+            outcome.success,
+            outcome.httpStatus?.toString() ?: "-",
+            outcome.failureCode?.name ?: "-",
+            outcome.attempts,
+        )
         val now = System.currentTimeMillis()
         if (outcome.success) {
             actionLog.record(
@@ -125,6 +183,12 @@ class BatteryMonitorService : LifecycleService() {
             // next crossing in the opposite direction should still fire. This
             // matches research §7.
         }
+    }
+
+    private fun decisionLabel(action: ChargingAction): String = when (action) {
+        ChargingAction.None -> "None"
+        is ChargingAction.Start -> "Start(trigger=${action.triggerPercent})"
+        is ChargingAction.Stop -> "Stop(trigger=${action.triggerPercent})"
     }
 
     private fun postFailureNotification(
